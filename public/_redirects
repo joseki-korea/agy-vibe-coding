@@ -1,16 +1,1 @@
-/AGENTS.md /404.html 404
-/CLAUDE.md /404.html 404
-/README.md /404.html 404
-/mcp.json /404.html 404
-/.env /404.html 404
-/.env.* /404.html 404
-/package.json /404.html 404
-/package-lock.json /404.html 404
-/admin /404.html 404
-/admin/* /404.html 404
-/*.sql /404.html 404
-/scripts /404.html 404
-/scripts/* /404.html 404
-/tests /404.html 404
-/tests/* /404.html 404
 /* /index.html 200

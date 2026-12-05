@@ -3,6 +3,7 @@ CLAUDE.md
 README.md
 mcp.json
 *.sql
+admin/
 scripts/
 tests/
 *.md

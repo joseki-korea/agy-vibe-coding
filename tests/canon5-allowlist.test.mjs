@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { onRequest } from '../functions/_middleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,35 +24,61 @@ function parseRedirects(content) {
     });
 }
 
-function redirectPatternToRegex(pattern) {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp(`^${escaped}$`);
+function readIgnoreEntries(filePath) {
+  return new Set(
+    fs
+      .readFileSync(filePath, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith('#')),
+  );
 }
 
-function resolveRedirect(rules, requestPath) {
-  for (let i = 0; i < rules.length; i += 1) {
-    const rule = rules[i];
-    if (redirectPatternToRegex(rule.source).test(requestPath)) {
-      return { ...rule, index: i };
-    }
-  }
-  return null;
-}
-
-const FORBIDDEN_BASENAMES = new Set([
+const REQUIRED_IGNORE_ENTRIES = [
   'AGENTS.md',
   'CLAUDE.md',
   'README.md',
   'mcp.json',
+  '*.sql',
+  'admin/',
+  'scripts/',
+  'tests/',
+  '*.md',
+  '.env*',
   'package.json',
   'package-lock.json',
+];
+
+const ALLOWED_DIST_EXACT = new Set([
+  'index.html',
+  '_redirects',
+  '_headers',
+  '.assetsignore',
+  'favicon.svg',
+  'icons.svg',
+  'dashboard_preview.jpg',
 ]);
 
-const FORBIDDEN_DIR_PREFIXES = ['scripts/', 'tests/'];
+const ALLOWED_DIST_ASSET_RE = /^assets\/[A-Za-z0-9._-]+\.(?:js|css|svg|png|jpe?g|webp|woff2?|map)$/;
+
+const FORBIDDEN_BASENAMES = new Set([
+  'agents.md',
+  'claude.md',
+  'readme.md',
+  'mcp.json',
+  'package.json',
+  'package-lock.json',
+  '.oxlintrc.json',
+  'vite.config.js',
+  '.vercelignore',
+]);
+
+const FORBIDDEN_DIR_PREFIXES = ['admin/', 'scripts/', 'tests/', 'functions/', '.git/'];
 
 function isForbiddenDistPath(relativePosixPath) {
   const normalized = relativePosixPath.replace(/^\/+/, '');
-  const base = path.posix.basename(normalized);
+  const lower = normalized.toLowerCase();
+  const base = path.posix.basename(lower);
 
   if (FORBIDDEN_BASENAMES.has(base)) {
     return true;
@@ -63,11 +90,19 @@ function isForbiddenDistPath(relativePosixPath) {
     return true;
   }
   for (const prefix of FORBIDDEN_DIR_PREFIXES) {
-    if (normalized === prefix.slice(0, -1) || normalized.startsWith(prefix)) {
+    if (lower === prefix.slice(0, -1) || lower.startsWith(prefix)) {
       return true;
     }
   }
   return false;
+}
+
+function isAllowedDistPath(relativePosixPath) {
+  const normalized = relativePosixPath.replace(/^\/+/, '');
+  if (isForbiddenDistPath(normalized)) {
+    return false;
+  }
+  return ALLOWED_DIST_EXACT.has(normalized) || ALLOWED_DIST_ASSET_RE.test(normalized);
 }
 
 function walkFiles(rootDir, currentDir = rootDir) {
@@ -87,58 +122,121 @@ function walkFiles(rootDir, currentDir = rootDir) {
 function scanDistDirectory(dirPath) {
   const files = walkFiles(dirPath);
   const forbiddenHits = files.filter((relPath) => isForbiddenDistPath(relPath));
-  return { files, forbiddenHits };
+  const unexpectedHits = files.filter((relPath) => !isAllowedDistPath(relPath));
+  return { files, forbiddenHits, unexpectedHits };
 }
 
-test('public/_redirects denies CANON §5 internal paths with 404 before SPA fallback', () => {
+test('functions/_middleware.js returns 404 without calling next() for CANON §5 internal paths', async () => {
+  const deniedPaths = [
+    '/AGENTS.md',
+    '/agents.md',
+    '/%41GENTS.md',
+    '/CLAUDE.md',
+    '/README.md',
+    '/vibe-coding-one-prompt-setup.md',
+    '/mcp.json',
+    '/.env',
+    '/.env.local',
+    '/.ENV',
+    '/package.json',
+    '/package-lock.json',
+    '/.oxlintrc.json',
+    '/vite.config.js',
+    '/.assetsignore',
+    '/.vercelignore',
+    '/admin',
+    '/admin/',
+    '/admin/users',
+    '/Admin/Panel',
+    '//admin//users',
+    '/supabase_schema.sql',
+    '/test_inventory_schema.sql',
+    '/DB.SQL',
+    '/scripts',
+    '/scripts/natural_db.js',
+    '/Scripts/x',
+    '/tests',
+    '/tests/canon5-allowlist.test.mjs',
+    '/functions',
+    '/functions/_middleware.js',
+    '/.git',
+    '/.git/config',
+    '/%E0%A4%A',
+  ];
+
+  for (const reqPath of deniedPaths) {
+    let nextCalled = false;
+    const response = await onRequest({
+      request: new Request(`https://example.pages.dev${reqPath}`),
+      next: async () => {
+        nextCalled = true;
+        return new Response('OK', { status: 200 });
+      },
+    });
+
+    assert.equal(nextCalled, false, `next() must NOT be called for ${reqPath}`);
+    assert.equal(response.status, 404, `Expected 404 for ${reqPath}, got ${response.status}`);
+    assert.equal(
+      response.headers.get('Content-Type'),
+      'text/plain; charset=utf-8',
+      `Expected text/plain content type for ${reqPath}`,
+    );
+    assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(await response.text(), 'Not Found');
+  }
+});
+
+test('functions/_middleware.js calls next() and returns 200 on allowed SPA and static routes', async () => {
+  const allowedPaths = [
+    '/',
+    '/inventory',
+    '/dashboard',
+    '/favicon.svg',
+    '/assets/index-abc.js',
+  ];
+
+  for (const reqPath of allowedPaths) {
+    let nextCallCount = 0;
+    const response = await onRequest({
+      request: new Request(`https://example.pages.dev${reqPath}`),
+      next: async () => {
+        nextCallCount += 1;
+        return new Response(`allowed:${reqPath}`, { status: 200 });
+      },
+    });
+
+    assert.equal(nextCallCount, 1, `Expected next() once for ${reqPath}`);
+    assert.equal(response.status, 200, `Expected 200 for ${reqPath}, got ${response.status}`);
+    assert.equal(await response.text(), `allowed:${reqPath}`);
+  }
+});
+
+test('public/_redirects contains ONLY /* /index.html 200 SPA fallback with zero 404 lines', () => {
   const redirectsPath = path.join(REPO_ROOT, 'public', '_redirects');
   const content = fs.readFileSync(redirectsPath, 'utf8');
   const rules = parseRedirects(content);
 
-  assert.ok(rules.length > 1, 'Expected explicit deny rules plus SPA fallback');
-
-  const spaIndex = rules.findIndex(
-    (r) => r.source === '/*' && r.destination === '/index.html' && r.status === 200,
+  assert.equal(rules.length, 1, 'public/_redirects must contain exactly one rule');
+  assert.deepEqual(rules[0], {
+    source: '/*',
+    destination: '/index.html',
+    status: 200,
+  });
+  assert.equal(
+    rules.filter((rule) => rule.status === 404).length,
+    0,
+    'public/_redirects must contain zero unsupported 404 rules',
   );
-  assert.equal(spaIndex, rules.length - 1, 'SPA fallback /* /index.html 200 must be the final rule');
-
-  const deniedPaths = [
-    '/AGENTS.md',
-    '/CLAUDE.md',
-    '/README.md',
-    '/mcp.json',
-    '/.env',
-    '/.env.local',
-    '/package.json',
-    '/package-lock.json',
-    '/admin',
-    '/admin/users',
-    '/supabase_schema.sql',
-    '/test_inventory_schema.sql',
-    '/scripts/natural_db.js',
-    '/tests/canon5-allowlist.test.mjs',
-  ];
-
-  for (const reqPath of deniedPaths) {
-    const match = resolveRedirect(rules, reqPath);
-    assert.ok(match, `Expected a matching rule for ${reqPath}`);
-    assert.equal(match.status, 404, `Expected 404 for ${reqPath}, got ${match.status}`);
-    assert.equal(match.destination, '/404.html', `Expected /404.html destination for ${reqPath}`);
-    assert.ok(match.index < spaIndex, `Rule for ${reqPath} must precede SPA fallback`);
-  }
-
-  for (const appPath of ['/', '/inventory']) {
-    const match = resolveRedirect(rules, appPath);
-    assert.ok(match, `Expected SPA fallback match for ${appPath}`);
-    assert.equal(match.destination, '/index.html', `Expected /index.html for ${appPath}`);
-    assert.equal(match.status, 200, `Expected 200 for ${appPath}`);
-  }
 });
 
 test('public/_headers defines baseline security headers under /*', () => {
   const headersPath = path.join(REPO_ROOT, 'public', '_headers');
   const content = fs.readFileSync(headersPath, 'utf8');
-  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 
   assert.equal(lines[0], '/*', 'public/_headers must start with /* scope');
   assert.match(content, /^\s+X-Content-Type-Options:\s*nosniff$/m);
@@ -150,35 +248,35 @@ test('public/_headers defines baseline security headers under /*', () => {
   );
 });
 
-test('.assetsignore and .vercelignore exclude CANON §5 internal files', () => {
-  const requiredEntries = [
-    'AGENTS.md',
-    'CLAUDE.md',
-    'README.md',
-    'mcp.json',
-    '*.sql',
-    'scripts/',
-    'tests/',
-    '*.md',
-    '.env*',
-    'package.json',
-    'package-lock.json',
-  ];
+test('public/.assetsignore and .vercelignore exclude admin/ and CANON §5 internal files', () => {
+  assert.equal(
+    fs.existsSync(path.join(REPO_ROOT, '.assetsignore')),
+    false,
+    'Root .assetsignore must be moved to public/.assetsignore so Vite copies it into dist/',
+  );
 
-  for (const filename of ['.assetsignore', '.vercelignore']) {
-    const filePath = path.join(REPO_ROOT, filename);
-    assert.ok(fs.existsSync(filePath), `${filename} must exist`);
-    const entries = new Set(
-      fs
-        .readFileSync(filePath, 'utf8')
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0 && !line.startsWith('#')),
-    );
-    for (const required of requiredEntries) {
-      assert.ok(entries.has(required), `${filename} must exclude ${required}`);
+  for (const relPath of ['public/.assetsignore', '.vercelignore']) {
+    const filePath = path.join(REPO_ROOT, relPath);
+    assert.ok(fs.existsSync(filePath), `${relPath} must exist`);
+    const entries = readIgnoreEntries(filePath);
+    for (const required of REQUIRED_IGNORE_ENTRIES) {
+      assert.ok(entries.has(required), `${relPath} must exclude ${required}`);
     }
   }
+
+  const publicAssetsIgnoreEntries = readIgnoreEntries(
+    path.join(REPO_ROOT, 'public', '.assetsignore'),
+  );
+  assert.equal(
+    publicAssetsIgnoreEntries.has('_headers'),
+    false,
+    'public/.assetsignore must not ignore _headers',
+  );
+  assert.equal(
+    publicAssetsIgnoreEntries.has('_redirects'),
+    false,
+    'public/.assetsignore must not ignore _redirects',
+  );
 });
 
 test('mcp.json keeps template structure with scrubbed placeholders only', () => {
@@ -196,48 +294,71 @@ test('mcp.json keeps template structure with scrubbed placeholders only', () => 
   assert.equal(env.SUPABASE_ACCESS_TOKEN, '<YOUR_SUPABASE_ACCESS_TOKEN>');
   assert.equal(env.SUPABASE_PROJECT_REF, '<YOUR_SUPABASE_PROJECT_REF>');
 
-  // Ensure no Supabase access tokens (sbp_), JWTs (eyJ), or 20-char lowercase project refs remain.
+  // Ensure no Supabase access tokens (sbp_), JWTs (eyJ), or 20-char lowercase alphanumeric project refs remain.
   assert.doesNotMatch(raw, /sbp_/);
   assert.doesNotMatch(raw, /eyJ[A-Za-z0-9_-]+/);
 
-  const allowedWords = new Set();
-  const twentyCharMatches = raw.match(/\b[a-z]{20}\b/g) || [];
-  const suspiciousRefs = twentyCharMatches.filter((word) => !allowedWords.has(word));
-  assert.deepEqual(suspiciousRefs, [], 'mcp.json must not contain any 20-char lowercase Supabase ref');
+  const twentyCharMatches = raw.match(/\b[a-z0-9]{20}\b/g) || [];
+  assert.deepEqual(
+    twentyCharMatches,
+    [],
+    'mcp.json must not contain any 20-char [a-z0-9] Supabase ref',
+  );
 });
 
-test('dist/ build output passes CANON §5 allowlist and scanner rejects forbidden mutations', () => {
+test('dist/ build output passes CANON §5 allowlist and scanner rejects forbidden mutations including admin/', () => {
   const distDir = path.join(REPO_ROOT, 'dist');
   if (!fs.existsSync(path.join(distDir, 'index.html'))) {
     execFileSync('npm', ['run', 'build'], { cwd: REPO_ROOT, stdio: 'pipe' });
   }
 
-  for (const requiredFile of ['index.html', '_redirects', '_headers']) {
+  for (const requiredFile of ['index.html', '_redirects', '_headers', '.assetsignore']) {
     assert.ok(
       fs.existsSync(path.join(distDir, requiredFile)),
       `dist/${requiredFile} must exist after build`,
     );
   }
 
-  const { files, forbiddenHits } = scanDistDirectory(distDir);
+  const distAssetsIgnoreEntries = readIgnoreEntries(path.join(distDir, '.assetsignore'));
+  for (const required of REQUIRED_IGNORE_ENTRIES) {
+    assert.ok(
+      distAssetsIgnoreEntries.has(required),
+      `dist/.assetsignore must exclude ${required}`,
+    );
+  }
+
+  const { files, forbiddenHits, unexpectedHits } = scanDistDirectory(distDir);
   assert.ok(files.length > 0, 'dist/ must contain built assets');
   assert.deepEqual(forbiddenHits, [], `dist/ contains forbidden files: ${forbiddenHits.join(', ')}`);
+  assert.deepEqual(
+    unexpectedHits,
+    [],
+    `dist/ contains files outside allowlist: ${unexpectedHits.join(', ')}`,
+  );
 
-  // Simulated mutation check against a temporary directory containing forbidden files.
+  // Simulated mutation check against a temporary directory containing forbidden files (including admin/a.js for M7).
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canon5-allowlist-'));
   try {
     fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html>');
+    fs.writeFileSync(path.join(tmpDir, '.assetsignore'), 'admin/\n');
     fs.writeFileSync(path.join(tmpDir, 'AGENTS.md'), '# internal');
     fs.writeFileSync(path.join(tmpDir, 'schema.sql'), 'CREATE TABLE x();');
     fs.writeFileSync(path.join(tmpDir, '.env.production'), 'KEY=val');
     fs.mkdirSync(path.join(tmpDir, 'scripts'), { recursive: true });
     fs.writeFileSync(path.join(tmpDir, 'scripts', 'seed.js'), 'console.log(1);');
+    fs.mkdirSync(path.join(tmpDir, 'admin'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'admin', 'a.js'), 'console.log("admin");');
 
     const mutated = scanDistDirectory(tmpDir);
     assert.deepEqual(
       mutated.forbiddenHits.sort(),
-      ['.env.production', 'AGENTS.md', 'schema.sql', 'scripts/seed.js'],
-      'Scanner must reject all injected forbidden files',
+      ['.env.production', 'AGENTS.md', 'admin/a.js', 'schema.sql', 'scripts/seed.js'],
+      'Scanner must reject all injected forbidden files including admin/a.js',
+    );
+    assert.deepEqual(
+      mutated.unexpectedHits.sort(),
+      ['.env.production', 'AGENTS.md', 'admin/a.js', 'schema.sql', 'scripts/seed.js'],
+      'Allowlist must permit index.html and .assetsignore while rejecting all injected forbidden files',
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
