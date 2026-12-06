@@ -851,7 +851,7 @@ agy</code></pre>
       <div class="code-container">
         <div class="code-header"><span class="code-lang">.env.local</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
         <pre><code># 2026 Supabase 권장 Publishable Key 예시 (브라우저용)
-VITE_SUPABASE_URL=https://apwjwaryrlpqmdabilvu.supabase.co
+VITE_SUPABASE_URL=https://&lt;YOUR_SUPABASE_PROJECT_REF&gt;.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...your-key...</code></pre>
       </div>
     </section>
@@ -1066,7 +1066,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
       <div class="prompt-box" style="border-left: 4px solid var(--accent-success);">
         <div class="prompt-label"><i class="fa-solid fa-database"></i> [템플릿 2] @fn_connect_supabase(프로젝트REF, 테이블목록)</div>
         <div class="prompt-text">@fn_connect_supabase
-- 프로젝트REF: [예: apwjwaryrlpqmdabilvu]
+- 프로젝트REF: [예: &lt;YOUR_SUPABASE_PROJECT_REF&gt;]
 - 테이블목록: [1. orders, 2. order_items]
 - RLS보안정책: [비로그인 읽기 전용, 인증 사용자 추가 허용]
 
