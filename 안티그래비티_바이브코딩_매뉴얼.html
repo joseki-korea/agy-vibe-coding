@@ -158,7 +158,7 @@
     .nav-item a.active {
       color: #c084fc;
       font-weight: 600;
-      border-left: 3px solid #8b5cf6;
+      background: rgba(139, 92, 246, 0.12);
       border-radius: 0 6px 6px 0;
     }
 
@@ -265,9 +265,6 @@
       box-sizing: border-box;
     }
 
-    .os-box.mac { border-top: 4px solid #38bdf8; }
-    .os-box.win { border-top: 4px solid #00adef; }
-
     .os-header {
       display: flex;
       align-items: center;
@@ -358,10 +355,6 @@
       position: relative;
       box-sizing: border-box;
     }
-
-    .token-card.github { border-top: 4px solid #24292e; }
-    .token-card.supabase { border-top: 4px solid var(--accent-success); }
-    .token-card.cloudflare { border-top: 4px solid var(--accent-warning); }
 
     .token-title {
       font-size: 1.05rem;
@@ -828,7 +821,7 @@ agy</code></pre>
         <h2 class="section-title">Cloudflare Pages 프로젝트 세팅 7단계</h2>
       </div>
 
-      <div class="unified-step-box" style="border-left: 4px solid var(--accent-warning);">
+      <div class="unified-step-box">
         <div style="font-size: 0.92rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.6rem;">
           <div>1️⃣ <strong>Cloudflare 회원가입</strong>: <a href="https://dash.cloudflare.com/sign-up" target="_blank" style="color: var(--accent-cyan);">dash.cloudflare.com/sign-up</a></div>
           <div>2️⃣ <strong>Wrangler CLI 인증</strong>: <code>npx wrangler login</code> (브라우저 승인)</div>
@@ -997,7 +990,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
       </div>
 
       <div class="token-grid">
-        <div class="token-card" style="border-top: 4px solid #ef4444;">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-shield-cat" style="color: #ef4444;"></i> [오류 1] GitHub Push 시 비밀 키 차단</div>
           <div class="token-desc"><code>Push cannot contain secrets</code> 오류로 push가 안 되는 현상입니다.</div>
           <div class="token-meta">
@@ -1006,7 +999,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
           </div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-warning);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-route" style="color: var(--accent-warning);"></i> [오류 2] Cloudflare 새로고침 시 404</div>
           <div class="token-desc">서브페이지 새로고침 시 404 Not Found가 발생하는 현상입니다.</div>
           <div class="token-meta">
@@ -1015,7 +1008,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
           </div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-cyan);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> [오류 3] Supabase PGRST205 오류</div>
           <div class="token-desc"><code>Could not find table in schema cache</code> 메시지가 발생할 때입니다.</div>
           <div class="token-meta">
@@ -1024,7 +1017,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
           </div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-purple);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-cloud-arrow-down" style="color: var(--accent-purple);"></i> [오류 4] Project does not exist</div>
           <div class="token-desc">Wrangler 배포 시 프로젝트를 찾지 못하는 현상입니다.</div>
           <div class="token-meta">
@@ -1033,7 +1026,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
           </div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-success);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-window-maximize" style="color: var(--accent-success);"></i> [오류 5] index.html 파일 실행 불가</div>
           <div class="token-desc">더블클릭 시 화면이 작동하지 않는 현상입니다.</div>
           <div class="token-meta">
@@ -1052,7 +1045,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
       </div>
 
       <!-- Fn 1 -->
-      <div class="prompt-box" style="border-left: 4px solid var(--accent-primary);">
+      <div class="prompt-box">
         <div class="prompt-label"><i class="fa-solid fa-cube"></i> [템플릿 1] @fn_create_app(앱이름, 주요기능, 디자인)</div>
         <div class="prompt-text">@fn_create_app
 - 앱이름: [예: 실시간 주문 관리 시스템]
@@ -1063,7 +1056,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
       </div>
 
       <!-- Fn 2 -->
-      <div class="prompt-box" style="border-left: 4px solid var(--accent-success);">
+      <div class="prompt-box">
         <div class="prompt-label"><i class="fa-solid fa-database"></i> [템플릿 2] @fn_connect_supabase(프로젝트REF, 테이블목록)</div>
         <div class="prompt-text">@fn_connect_supabase
 - 프로젝트REF: [예: &lt;YOUR_SUPABASE_PROJECT_REF&gt;]
@@ -1074,7 +1067,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
       </div>
 
       <!-- Fn 3 -->
-      <div class="prompt-box" style="border-left: 4px solid var(--accent-warning);">
+      <div class="prompt-box">
         <div class="prompt-label"><i class="fa-solid fa-cloud-arrow-up"></i> [템플릿 3] @fn_deploy_cloudflare(프로젝트명)</div>
         <div class="prompt-text">@fn_deploy_cloudflare
 - 프로젝트명: [예: vibe-orders]
@@ -1092,27 +1085,27 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
       </div>
 
       <div class="token-grid">
-        <div class="token-card" style="border-top: 4px solid var(--accent-cyan);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-key" style="color: var(--accent-cyan);"></i> 원칙 1. 비밀 정보 유출 방지</div>
           <div class="token-desc">비밀키나 토큰은 <code>.env.local</code>에 보관하고 <code>.gitignore</code>에 추가하여 유출을 차단합니다.</div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-primary);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-tag" style="color: var(--accent-primary);"></i> 원칙 2. Conventional Commits 사용</div>
           <div class="token-desc"><code>feat:</code>(기능), <code>fix:</code>(수정), <code>docs:</code>(문서) 접두어를 사용해 명확히 기록합니다.</div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-purple);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-code-branch" style="color: var(--accent-purple);"></i> 원칙 3. 기능별 브랜치 사용</div>
           <div class="token-desc">새 기능 개발 시 메인 브랜치 직접 수정 대신 feature 브랜치를 활용합니다.</div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-warning);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-code-pull-request" style="color: var(--accent-warning);"></i> 원칙 4. Pull Request 코드 검수</div>
           <div class="token-desc">메인 브랜치 병합 전 PR(Pull Request)을 통해 변경 사항을 검토합니다.</div>
         </div>
 
-        <div class="token-card" style="border-top: 4px solid var(--accent-success);">
+        <div class="token-card">
           <div class="token-title"><i class="fa-solid fa-vial" style="color: var(--accent-success);"></i> 원칙 5. 배포 전 빌드 검증</div>
           <div class="token-desc"><code>npm run build</code>를 사전에 실행하여 문법 및 빌드 오류가 없는지 확인합니다.</div>
         </div>
@@ -1135,7 +1128,7 @@ npx wrangler pages deploy ./dist --project-name=vibe-inventory</code></pre>
         <h2 class="section-title">✨ 1초 한 줄 실행: Antigravity CLI 원샷(One-Shot) 자동 세팅 가이드</h2>
       </div>
 
-      <div class="unified-step-box" style="border-left: 4px solid var(--accent-purple);">
+      <div class="unified-step-box">
         <h3 style="font-size: 1.05rem; color: #fff; margin-bottom: 0.75rem;"><i class="fa-solid fa-wand-magic-sparkles" style="color: #c084fc;"></i> 마크다운 지침 파일 입력 한 줄 명령어</h3>
         <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
           복잡한 단계를 직접 프롬프트로 입력할 필요 없이, 아래 명령어를 터미널이나 PowerShell에 복사하여 붙여넣으면 Antigravity CLI가 <code>vibe-coding-one-prompt-setup.md</code> 지침을 읽고 프로젝트 세팅부터 DB 구축, 빌드, Cloudflare 배포까지 **자동 원샷 실행**합니다!
