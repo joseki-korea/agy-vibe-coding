@@ -45,6 +45,8 @@ test('404 for case, trailing slash, double slash, encoded, nested and traversal 
     '/%2541GENTS.md', '/docs/nested/deep/README.md', '/a//b/../../CLAUDE.md', '/\\AGENTS.md',
     '/SCRIPTS/natural_db.js', '/Scripts/', '//scripts//natural_db.js', '/%73cripts/natural_db.js',
     '/Tests/foo', '/ADMIN/', '/.ENV', '/.Env.Production', '/%2eenv', '/nested/.env.local',
+    '/nested/scripts/a.js', '/nested/tests/x.js', '/nested/admin/x', '/a/b/Admin/', '/x/%53cripts/a.js',
+    '/x/SRC/main.jsx', '/deep/er/functions/_middleware.js', '/n/.git/HEAD', '/n//tests//x.js',
     '/schema.SQL', '/db/seed.sql/', '/%2e%67it/config', '/.GIT/HEAD',
   ];
   for (const p of variants) assert.equal(await status(p), 404, p);

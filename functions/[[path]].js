@@ -1,6 +1,6 @@
 // Deny guard that runs before the SPA fallback in public/_redirects (`/* /index.html 200`).
 // Without it every internal path answers 200 with the SPA shell instead of 404.
-const BLOCKED_DIRS = ['/admin', '/scripts', '/tests', '/functions', '/src', '/.git'];
+const BLOCKED_DIRS = ['admin', 'scripts', 'tests', 'functions', 'src', '.git'];
 const BLOCKED_SUFFIXES = ['.md', '.sql'];
 
 export function normalizePath(rawPath) {
@@ -27,7 +27,8 @@ export function isBlockedPath(rawPath) {
   }
   if (BLOCKED_SUFFIXES.some((s) => p.endsWith(s))) return true;
   if (p.split('/').some((seg) => seg === '.env' || seg.startsWith('.env.'))) return true;
-  return BLOCKED_DIRS.some((d) => p === d || p.startsWith(`${d}/`));
+  // Any path segment, not just the root prefix: /nested/scripts/a.js is denied too.
+  return p.split('/').some((seg) => BLOCKED_DIRS.includes(seg));
 }
 
 export function onRequest(context) {

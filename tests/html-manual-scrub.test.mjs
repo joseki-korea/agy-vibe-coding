@@ -17,7 +17,7 @@ function walk(dir, out = []) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, out);
-    else if (/\.(html|md)$/i.test(entry.name)) out.push(full);
+    else if (entry.name !== 'package-lock.json' && (/\.(html|md|json|js|jsx|ts|tsx|mjs|cjs|sql|css)$/i.test(entry.name) || entry.name.startsWith('.env'))) out.push(full);
   }
   return out;
 }
@@ -51,6 +51,18 @@ test('no 20-char id on project_ref / project-ref / SUPABASE_URL / supabase.co li
     offenders(/(project[_-]ref|SUPABASE_URL|supabase\.co|프로젝트\s*REF).*(?<![a-z0-9])[a-z0-9]{20}(?![a-z0-9])/i),
     [],
   );
+});
+
+test('no bare 20-char lowercase alphanumeric id (project ref) in any scanned file', () => {
+  assert.deepEqual(offenders(/(^|[^A-Za-z0-9_./+=-])[a-z0-9]{20}($|[^A-Za-z0-9_./+=-])/), []);
+});
+
+test('mcp.json (if present) keeps project ref and token as placeholders', () => {
+  const mcp = files.find((f) => f.rel === 'mcp.json');
+  if (!mcp) return;
+  const env = JSON.parse(mcp.text).mcpServers?.supabase?.env ?? {};
+  assert.equal(env.SUPABASE_PROJECT_REF, '<YOUR_SUPABASE_PROJECT_REF>');
+  assert.match(env.SUPABASE_ACCESS_TOKEN, /^<.*>$/);
 });
 
 test('no Supabase secret / PAT / JWT tokens', () => {
