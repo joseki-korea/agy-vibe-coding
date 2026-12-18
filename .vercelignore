@@ -4,9 +4,8 @@ README.md
 mcp.json
 *.sql
 admin/
+data/
 scripts/
 tests/
 *.md
 .env*
-package.json
-package-lock.json

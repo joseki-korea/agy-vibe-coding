@@ -1,17 +1,28 @@
-const BLOCKED_EXACT_PATHS = new Set([
-  '/agents.md',
-  '/claude.md',
-  '/readme.md',
-  '/mcp.json',
-  '/package.json',
-  '/package-lock.json',
-  '/.oxlintrc.json',
-  '/vite.config.js',
-  '/.assetsignore',
-  '/.vercelignore',
+const BLOCKED_EXACT_FILENAMES = new Set([
+  'agents.md',
+  'claude.md',
+  'readme.md',
+  'mcp.json',
+  'package.json',
+  'package-lock.json',
+  '.oxlintrc.json',
+  'vite.config.js',
+  '.assetsignore',
+  '.vercelignore',
 ]);
 
-const BLOCKED_DIRS = ['/admin', '/scripts', '/tests', '/functions', '/.git'];
+const BLOCKED_DIRS = new Set([
+  'admin',
+  'data',
+  'scripts',
+  'tests',
+  'functions',
+  'src',
+  '.git',
+]);
+
+const BLOCKED_SUFFIXES = ['.md', '.sql'];
+const MAX_DECODE_PASSES = 5;
 
 function notFoundResponse() {
   return new Response('Not Found', {
@@ -24,21 +35,59 @@ function notFoundResponse() {
   });
 }
 
-function isBlockedPath(normalizedLowerPath) {
-  if (BLOCKED_EXACT_PATHS.has(normalizedLowerPath)) {
+export function normalizePath(rawPath) {
+  let p = String(rawPath);
+  for (let i = 0; i < MAX_DECODE_PASSES && /%[0-9a-f]{2}/i.test(p); i += 1) {
+    const next = decodeURIComponent(p);
+    if (next === p) {
+      break;
+    }
+    p = next;
+  }
+
+  if (/%[0-9a-f]{2}/i.test(p)) {
+    throw new URIError('Excessive percent-encoding depth');
+  }
+
+  const segments = [];
+  for (const seg of p.replace(/\\/g, '/').split('/')) {
+    if (seg === '' || seg === '.') {
+      continue;
+    }
+    if (seg === '..') {
+      segments.pop();
+    } else {
+      segments.push(seg);
+    }
+  }
+
+  return `/${segments.join('/')}`.toLowerCase();
+}
+
+export function isBlockedPath(rawPath) {
+  let normalized;
+  try {
+    normalized = normalizePath(rawPath);
+  } catch {
     return true;
   }
 
-  if (normalizedLowerPath === '/.env' || normalizedLowerPath.startsWith('/.env.')) {
+  if (normalized.includes('\0')) {
     return true;
   }
 
-  if (normalizedLowerPath.endsWith('.sql') || normalizedLowerPath.endsWith('.md')) {
-    return true;
-  }
-
-  for (const dir of BLOCKED_DIRS) {
-    if (normalizedLowerPath === dir || normalizedLowerPath.startsWith(`${dir}/`)) {
+  const segments = normalized.split('/').filter(Boolean);
+  for (const seg of segments) {
+    if (BLOCKED_EXACT_FILENAMES.has(seg)) {
+      return true;
+    }
+    if (seg === '.env' || seg.startsWith('.env.')) {
+      return true;
+    }
+    if (BLOCKED_DIRS.has(seg)) {
+      return true;
+    }
+    if (BLOCKED_SUFFIXES.some((suffix) => seg.endsWith(suffix))) {
       return true;
     }
   }
@@ -49,20 +98,7 @@ function isBlockedPath(normalizedLowerPath) {
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
-  let decoded;
-  try {
-    decoded = decodeURIComponent(url.pathname);
-  } catch {
-    return notFoundResponse();
-  }
-
-  let p = decoded.replace(/\/+/g, '/');
-  if (p.length > 1) {
-    p = p.replace(/\/+$/, '');
-  }
-  p = p.toLowerCase();
-
-  if (isBlockedPath(p)) {
+  if (isBlockedPath(url.pathname)) {
     return notFoundResponse();
   }
 
