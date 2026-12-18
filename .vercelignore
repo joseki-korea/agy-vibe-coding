@@ -1,0 +1,11 @@
+AGENTS.md
+CLAUDE.md
+README.md
+mcp.json
+*.sql
+admin/
+data/
+scripts/
+tests/
+*.md
+.env*

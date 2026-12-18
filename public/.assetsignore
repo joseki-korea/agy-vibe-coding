@@ -1,0 +1,15 @@
+AGENTS.md
+CLAUDE.md
+README.md
+mcp.json
+*.sql
+admin/
+data/
+scripts/
+tests/
+functions/
+src/
+*.md
+.env*
+package.json
+package-lock.json
